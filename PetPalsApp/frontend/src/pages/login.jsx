@@ -5,6 +5,7 @@ import ForgotPassword from "../features/forgot-password/components/forgotPasswor
 
 import useLogin from "../features/login/hooks/useLogin";
 import useSignup from "../features/sign-up/hooks/useSignUp";
+import WelcomeCard, { welcomeWasClosed } from "../features/beta/components/WelcomeCard";
 
 import "../style/login.css";
 import "../style/forgot-password-popup.css";
@@ -12,6 +13,8 @@ import "../style/signup-popup.css";
 
 function Login() {
   const apiUrl = import.meta.env.VITE_API_URL || "/api";
+  // Welcome card: shown until the visitor closes it once
+  const [showWelcome, setShowWelcome] = useState(() => !welcomeWasClosed());
 
   // Login hook
   const {
@@ -55,11 +58,13 @@ function Login() {
           <div className="logo">
             <img src="/img/navbar.png" alt="Logo" />
           </div>
+          {showWelcome && <WelcomeCard placement="side" onClose={() => setShowWelcome(false)} />}
         </div>
 
         {/* Login Form Section */}
         <div className="login-container">
           <div className="login-form">
+            {showWelcome && <WelcomeCard placement="box" onClose={() => setShowWelcome(false)} />}
             <form onSubmit={handleLoginSubmit} id="loginForm">
               <h1 className="h1">Log in</h1>
               <input
@@ -108,6 +113,13 @@ function Login() {
               <p className="demo-only-note">
                 Logging in works with demo accounts only. Click the button above to try PetPals.
               </p>
+              {!showWelcome && (
+                <p className="welcome-reopen">
+                  <button type="button" className="welcome-reopen__link" onClick={() => setShowWelcome(true)}>
+                    What is this?
+                  </button>
+                </p>
+              )}
               {error && <p className="login-error-message">{error}</p>}
               {/* Beta: password reset is switched off, so the link is hidden
               <p

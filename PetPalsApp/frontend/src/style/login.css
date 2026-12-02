@@ -847,3 +847,145 @@
     text-align: center;
     margin: 4px 0 0;
 }
+
+/* Welcome card at the top of the login box (first visit) */
+.welcome-card {
+    position: relative;
+    width: 100%;
+    font-family: inherit;
+    box-sizing: border-box;
+    margin: 0 0 clamp(12px, 2vw, 20px);
+    padding: clamp(14px, 1.6vw, 20px) clamp(16px, 2vw, 24px);
+    border-radius: 12px;
+    background-color: #f7f1ff;
+    border: 1px solid #eee3ff;
+    color: #3d2a5c;
+    text-align: left;
+}
+
+.welcome-card__title {
+    margin: 0 28px 6px 0;
+    font-size: clamp(16px, 1.6vw, 20px);
+    color: #5b3c8c;
+}
+
+.welcome-card__text {
+    margin: 0 0 12px;
+    font-size: clamp(13px, 1.2vw, 16px);
+    line-height: 1.5;
+}
+
+.welcome-card__close {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    color: #7a6a94;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.welcome-card__close:hover {
+    color: #7C3AED;
+}
+
+.welcome-card__ok {
+    padding: 8px 18px;
+    border: none;
+    border-radius: 6px;
+    background-color: #7C3AED;
+    color: #fff;
+    font-family: inherit;
+    font-size: clamp(13px, 1.2vw, 15px);
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.welcome-card__ok:hover {
+    background-color: #6D28D9;
+}
+
+/* "What is this?" link to open the card again */
+.welcome-reopen {
+    text-align: center;
+    margin: 4px 0 0;
+}
+
+.welcome-reopen__link {
+    border: none;
+    background: transparent;
+    padding: 4px;
+    color: #8a7aa6;
+    font-family: inherit;
+    font-size: 14px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.welcome-reopen__link:hover {
+    color: #7C3AED;
+}
+
+/* Let the login page scroll when the box is taller than the screen
+   (short laptop screens, phones turned sideways). "safe center" keeps the
+   content centred when it fits and starts it at the top when it doesn't,
+   so nothing gets cut off above the screen. */
+.login-page-container {
+    overflow-y: auto;
+    justify-content: safe center;
+    align-items: safe center;
+}
+
+/* Where the welcome card shows: under the logo on landscape screens (logo and
+   login box side by side), at the top of the login box on portrait screens */
+.logo-container {
+    flex-direction: column;
+    align-items: center;
+}
+
+.welcome-card--side {
+    max-width: clamp(300px, 28vw, 520px);
+    margin: 0;
+}
+
+.welcome-card--box {
+    display: none;
+}
+
+@media screen and (orientation: portrait) {
+    .welcome-card--side {
+        display: none;
+    }
+
+    .welcome-card--box {
+        display: block;
+    }
+}
+
+/* Short phone screens: a more compact card (the × still closes it), so the
+   demo button stays on screen */
+@media screen and (orientation: portrait) and (max-height: 700px) {
+    .welcome-card--box {
+        padding: 10px 14px;
+        margin-bottom: 10px;
+    }
+
+    .welcome-card__title {
+        font-size: 15px;
+        margin-bottom: 4px;
+    }
+
+    .welcome-card__text {
+        font-size: 12.5px;
+        line-height: 1.4;
+        margin: 0;
+    }
+
+    .welcome-card--box .welcome-card__ok {
+        display: none;
+    }
+}
