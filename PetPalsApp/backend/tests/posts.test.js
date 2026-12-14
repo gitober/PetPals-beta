@@ -2,7 +2,6 @@ const supertest = require("supertest");
 const express = require("express");
 const app = express();
 const Post = require("../models/postModel");
-const User = require("../models/userModel");
 
 jest.mock("../models/postModel"); // Mock Post model
 jest.mock("../models/userModel"); // Mock User model

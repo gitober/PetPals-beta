@@ -20,8 +20,7 @@ const {
   unfollowUser,
   logoutUser,
   demoLogin,
-  forgotPassword,
-  resetPassword,
+  // forgotPassword, resetPassword: switched off in the demo (see Password Reset Routes)
   validatePassword,
 } = require("../controllers/userController");
 const { refreshAccessToken } = require("../utils/authHelpers");
@@ -57,7 +56,8 @@ router.post("/logout", requireAuth, logoutUser); // Log out a user (beta: also r
 // Password Reset Routes
 // ==============================
 // Beta: password reset is switched off. Test accounts have made-up emails,
-// so no reset emails are sent. Remove these two lines to switch it back on.
+// so no reset emails are sent. To switch it back on, import forgotPassword and
+// resetPassword from the controller above and use the two commented-out routes.
 const notInBeta = (req, res) =>
   res.status(403).json({ error: "Password reset is not available in the demo." });
 router.post("/forgot-password", forgotPasswordLimiter, notInBeta);
