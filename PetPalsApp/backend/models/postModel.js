@@ -60,8 +60,9 @@ const postSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Middleware to validate and clean image paths before saving
-postSchema.pre("save", function (next) {
+// Middleware to validate and clean image paths before saving.
+// No next() callback: Mongoose 9 removed it, and a plain (sync) function works in 8 and 9.
+postSchema.pre("save", function () {
   if (this.isModified("image")) {
     // Ensure the image path starts with "/uploads/" if it's not a full URL
     if (!/^(http|https):\/\//.test(this.image) && !this.image.startsWith("/uploads/")) {
@@ -71,11 +72,10 @@ postSchema.pre("save", function (next) {
     // Normalize the path by replacing backslashes with forward slashes
     this.image = this.image.replace(/\\/g, "/");
   }
-  next();
 });
 
 // Middleware to validate and clean image paths during updates
-postSchema.pre("findOneAndUpdate", function (next) {
+postSchema.pre("findOneAndUpdate", function () {
   const update = this.getUpdate();
 
   if (update.image) {
@@ -87,8 +87,6 @@ postSchema.pre("findOneAndUpdate", function (next) {
     // Normalize the path by replacing backslashes with forward slashes
     update.image = update.image.replace(/\\/g, "/");
   }
-
-  next();
 });
 
 // Add index to speed up queries filtering by user_id
