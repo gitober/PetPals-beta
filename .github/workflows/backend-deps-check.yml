@@ -1,0 +1,76 @@
+# For deps/... branches: runs the backend tests before and after a package
+# change, rebuilds the lock file, and commits the lock plus a short report
+# back to the branch. Uses a temporary MongoDB for the tests.
+name: Backend dependency check
+
+on:
+  push:
+    branches: ["deps/**"]
+    paths:
+      - "PetPalsApp/backend/package.json"
+      - ".github/workflows/backend-deps-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    env:
+      NODE_ENV: test
+      TEST_MONGO_URI: mongodb://localhost:27017/petpals_test
+      SECRET: ci-only-test-secret
+      REFRESH_SECRET: ci-only-test-refresh-secret
+    defaults:
+      run:
+        working-directory: PetPalsApp/backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Before - tests with the current lock file (overrides removed)
+        run: |
+          cp package.json /tmp/package.json
+          node -e "const p=require('./package.json'); delete p.overrides; require('fs').writeFileSync('package.json', JSON.stringify(p,null,2)+'\n')"
+          npm ci --no-audit --no-fund
+          set +e
+          npm test > /tmp/before.txt 2>&1; echo "exit $?" >> /tmp/before.txt
+          set -e
+          cp /tmp/package.json package.json
+          rm -rf node_modules
+
+      - name: After - rebuild lock with the change, run tests and coverage
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          set +e
+          npm test > /tmp/after.txt 2>&1; echo "exit $?" >> /tmp/after.txt
+          npx cross-env NODE_ENV=test jest --runInBand --coverage > /tmp/coverage.txt 2>&1; echo "exit $?" >> /tmp/coverage.txt
+          set -e
+          npm ls glob > /tmp/glob.txt 2>&1 || true
+          npm audit --json > /tmp/audit.json || true
+
+      - name: Write report and commit
+        run: |
+          {
+            echo "## Before (current lock)"; tail -n 25 /tmp/before.txt
+            echo; echo "## After (with change)"; tail -n 25 /tmp/after.txt
+            echo; echo "## Coverage run"; tail -n 8 /tmp/coverage.txt
+            echo; echo "## glob versions"; cat /tmp/glob.txt
+            echo; echo "## npm audit (all packages)"
+            node -e "console.log(JSON.stringify(require('/tmp/audit.json').metadata.vulnerabilities))"
+          } > deps-check-report.md
+          rm -rf node_modules coverage
+          git config user.name "deps-check-bot"
+          git config user.email "deps-check-bot@users.noreply.github.com"
+          git add package-lock.json deps-check-report.md
+          git commit -m "Dependency check: lock file and report [skip ci]" || echo "No changes"
+          git push
