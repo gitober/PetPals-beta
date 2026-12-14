@@ -14,7 +14,9 @@ const unknownEndpoint = (req, res) => {
   res.status(404).json({ error: "unknown endpoint" });
 };
 
-const errorHandler = (error, req, res, next) => {
+// Express only treats a middleware as an error handler when it takes 4 arguments,
+// so _next has to stay even though it isn't used
+const errorHandler = (error, req, res, _next) => {
   console.error("Error message:", error.message);
 
   if (error.name === "ValidationError") {
