@@ -196,6 +196,13 @@ describe("Username input is treated as plain text, not a pattern", () => {
     expect(pattern.status).toBe(200); // ".*" no longer matches testuser1
     expect(sameNameOtherCase.status).toBe(400); // case-insensitive check still works
   });
+
+  it("refuses a database command instead of an email", async () => {
+    const response = await api.post("/api/users/check").send({ email: { $ne: null } });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty("error", "Invalid input");
+  });
 });
 
 describe("Demo-only login on the live site", () => {

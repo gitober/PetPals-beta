@@ -87,6 +87,11 @@ router.post("/check", async (req, res) => {
   // Inline validation for username or email
   const { username, email } = req.body;
 
+  // Only accept text: an object like { "$ne": null } would be run as a database command
+  if ((username && typeof username !== "string") || (email && typeof email !== "string")) {
+    return res.status(400).json({ error: "Invalid input" });
+  }
+
   try {
     if (username) {
       const usernameExists = await User.findOne({
