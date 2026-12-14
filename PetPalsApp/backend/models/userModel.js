@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 const validator = require("validator");
+const { escapeRegex } = require("../utils/escapeRegex");
 
 const Schema = mongoose.Schema;
 
@@ -105,7 +106,7 @@ userSchema.statics.login = async function (username, password) {
   }
 
   // Use case-insensitive regex for login
-  const user = await this.findOne({ username: { $regex: `^${username}$`, $options: "i" } }).select("+password");
+  const user = await this.findOne({ username: { $regex: `^${escapeRegex(username)}$`, $options: "i" } }).select("+password");
 
   if (!user) {
     throw Error("Invalid username or password");

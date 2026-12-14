@@ -7,6 +7,7 @@ const { formatProfilePicture } = require("../utils/imageHelpers");
 const { deleteImage } = require("../utils/imageStore");
 const { createToken, createRefreshToken, refreshAccessToken } = require("../utils/authHelpers");
 const { deleteTestUser, TEST_USER_LIFETIME_MS } = require("../utils/testUserCleanup");
+const { escapeRegex } = require("../utils/escapeRegex");
 
 
 // Signup a user
@@ -133,7 +134,7 @@ const loginUser = async (req, res) => {
   }
 
   try {
-    const user = await User.findOne({ username: { $regex: `^${username}$`, $options: "i" } }).select("+password");
+    const user = await User.findOne({ username: { $regex: `^${escapeRegex(username)}$`, $options: "i" } }).select("+password");
 
     if (!user) {
       return res.status(400).json({ error: "Invalid username or password" });
@@ -183,12 +184,12 @@ const getAllUsers = async (req, res) => {
   const { search } = req.query;
 
   try {
-    if (search && typeof search !== "string") {
+    if (search && (typeof search !== "string" || search.length > 50)) {
       return res.status(400).json({ error: "Invalid search parameter" });
     }
 
     const query = search
-      ? { username: { $regex: search, $options: "i" } }
+      ? { username: { $regex: escapeRegex(search), $options: "i" } }
       : {};
 
     const limit = parseInt(req.query.limit, 10) || 10; // Default limit to 10

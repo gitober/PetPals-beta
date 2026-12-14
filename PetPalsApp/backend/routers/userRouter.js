@@ -24,6 +24,7 @@ const {
   validatePassword,
 } = require("../controllers/userController");
 const { refreshAccessToken } = require("../utils/authHelpers");
+const { escapeRegex } = require("../utils/escapeRegex");
 
 const router = express.Router();
 
@@ -89,7 +90,7 @@ router.post("/check", async (req, res) => {
   try {
     if (username) {
       const usernameExists = await User.findOne({
-        username: { $regex: `^${username}$`, $options: "i" }, // Case-insensitive match
+        username: { $regex: `^${escapeRegex(username)}$`, $options: "i" }, // Case-insensitive match
       });
       if (usernameExists) {
         return res.status(400).json({ error: "Username is already in use" });
