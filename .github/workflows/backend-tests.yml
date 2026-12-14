@@ -1,0 +1,42 @@
+# Runs the backend tests against a temporary MongoDB whenever backend code
+# changes (pull requests and pushes to main), so broken tests show up early.
+name: Backend tests
+
+on:
+  push:
+    branches: [main, "fix/**"]
+    paths: ["PetPalsApp/backend/**", ".github/workflows/backend-tests.yml"]
+  pull_request:
+    paths: ["PetPalsApp/backend/**", ".github/workflows/backend-tests.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # 127.0.0.1, not localhost: newer Node/MongoDB drivers may try IPv6 (::1) first
+      TEST_MONGO_URI: mongodb://127.0.0.1:27017/petpals_test
+      SECRET: ci-only-test-secret
+      REFRESH_SECRET: ci-only-test-refresh-secret
+    defaults:
+      run:
+        working-directory: PetPalsApp/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: PetPalsApp/backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
