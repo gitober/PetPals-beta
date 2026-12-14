@@ -34,29 +34,29 @@ jobs:
       - name: "A: connect outside Jest"
         run: |
           timeout 30 node -e "require('mongoose').connect(process.env.TEST_MONGO_URI,{serverSelectionTimeoutMS:8000}).then(c=>{console.log('A OK', c.connection.name, 'mongoose', require('mongoose/package.json').version);process.exit(0)}).catch(e=>{console.log('A FAIL', e.message);process.exit(1)})" || echo "A exit $?"
-      - name: "B: plain connect inside Jest, D: load the app like user.test.js does"
+      - name: "E: which part of the app breaks the connection inside Jest"
         run: |
           mkdir -p diag
-          cat > diag/connect.test.js <<'JS'
+          mk() {
+            cat > "diag/$1.test.js" <<JS
           const mongoose = require("mongoose");
-          test("B plain connect", async () => {
-            const c = await mongoose.connect(process.env.TEST_MONGO_URI, { serverSelectionTimeoutMS: 8000 });
-            console.log("B OK", c.connection.name);
-            await mongoose.disconnect();
+          test("$1", async () => {
+            $2
+            try {
+              await mongoose.connect(process.env.TEST_MONGO_URI, { serverSelectionTimeoutMS: 8000 });
+              console.log("RESULT $1 OK");
+              await mongoose.disconnect();
+            } catch (e) { console.log("RESULT $1 FAIL " + e.message); }
           }, 20000);
           JS
-          cat > diag/app.test.js <<'JS'
-          const mongoose = require("mongoose");
-          test("D app connect", async () => {
-            const states = [];
-            mongoose.connection.on("error", (e) => states.push("error:" + e.message));
-            require("../app");
-            for (let i = 0; i < 12; i++) {
-              states.push(mongoose.connection.readyState);
-              if (mongoose.connection.readyState === 1) break;
-              await new Promise((r) => setTimeout(r, 1000));
-            }
-            console.log("D states", JSON.stringify(states));
-          }, 30000);
-          JS
-          npx cross-env NODE_ENV=test jest --config '{"testEnvironment":"node"}' --rootDir . --runInBand diag 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E "B OK|D states|Tests:|✓|✕|MongoDB Connected|Error connecting|process.exit|thrown|Error:" | head -30 || true
+          }
+          mk e0_plain ""
+          mk e1_dotenv 'require("dotenv").config();'
+          mk e2_models 'require("../models/userModel"); require("../models/postModel"); require("../models/commentModel");'
+          mk e3_express_mw 'require("helmet"); require("morgan"); require("express-rate-limit"); require("cookie-parser"); require("cors");'
+          mk e4_multer_mail 'require("multer"); require("nodemailer");'
+          mk e5_auth 'require("bcrypt"); require("jsonwebtoken"); require("validator");'
+          mk e6_userRouter 'require("../routers/userRouter");'
+          mk e7_postRouter 'require("../routers/postRouter");'
+          mk e8_imageStore 'require("../utils/imageStore");'
+          npx cross-env NODE_ENV=test jest --config '{"testEnvironment":"node"}' --rootDir . --runInBand diag 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E "^\s+RESULT|Tests:" || true
