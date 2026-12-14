@@ -170,8 +170,8 @@ describe("User Routes", () => {
       expect(response.body).toHaveProperty("email", updatedEmail);
     });
   
-    it("should return an error if user not found", async () => {
-      // Arrange
+    it("should not let a user change another account", async () => {
+      // Arrange: any username that isn't the logged-in user's own
       const username = "unknownuser";
   
       // Act
@@ -180,9 +180,9 @@ describe("User Routes", () => {
         .set("Authorization", `Bearer ${token}`) // Include the token in the header
         .send({ email: "updated@example.com", password: "NewPassword123" });
   
-      // Assert
-      expect(response.status).toBe(404);
-      expect(response.body).toHaveProperty("error");
+      // Assert: refused before looking the user up (requireSelf middleware)
+      expect(response.status).toBe(403);
+      expect(response.body).toHaveProperty("error", "You can only change your own account");
     });
   });
 });

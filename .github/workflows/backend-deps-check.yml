@@ -45,7 +45,7 @@ jobs:
           npm ci --no-audit --no-fund
           set +e
           npm test > /tmp/before.txt 2>&1; echo "exit $?" >> /tmp/before.txt
-          npx cross-env NODE_ENV=test jest --runInBand --coverage > /tmp/before-coverage.txt 2>&1; echo "exit $?" >> /tmp/before-coverage.txt
+          npm test -- --coverage > /tmp/before-coverage.txt 2>&1; echo "exit $?" >> /tmp/before-coverage.txt
           npm run lint > /tmp/before-lint.txt 2>&1; echo "exit $?" >> /tmp/before-lint.txt
           set -e
           cp /tmp/package.json package.json; cp /tmp/package-lock.json package-lock.json
@@ -57,7 +57,7 @@ jobs:
           npm ci --no-audit --no-fund
           set +e
           npm test > /tmp/after.txt 2>&1; echo "exit $?" >> /tmp/after.txt
-          npx cross-env NODE_ENV=test jest --runInBand --coverage > /tmp/coverage.txt 2>&1; echo "exit $?" >> /tmp/coverage.txt
+          npm test -- --coverage > /tmp/coverage.txt 2>&1; echo "exit $?" >> /tmp/coverage.txt
           npm run lint > /tmp/lint.txt 2>&1; echo "exit $?" >> /tmp/lint.txt
           set -e
           npm ls glob > /tmp/glob.txt 2>&1 || true
