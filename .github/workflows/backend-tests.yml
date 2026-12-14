@@ -1,4 +1,4 @@
-# Runs the backend tests against a temporary MongoDB whenever backend code
+# Runs lint and the backend tests against a temporary MongoDB whenever backend code
 # changes (pull requests and pushes to main), so broken tests show up early.
 name: Backend tests
 
@@ -39,4 +39,5 @@ jobs:
           cache: npm
           cache-dependency-path: PetPalsApp/backend/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - run: npm run lint
       - run: npm test
