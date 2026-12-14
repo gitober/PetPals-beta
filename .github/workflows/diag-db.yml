@@ -1,0 +1,54 @@
+# Temporary: find out why the user tests never connect to MongoDB under Jest
+name: Diagnose test DB connection
+on:
+  push:
+    branches: ["fix/backend-tests"]
+    paths: [".github/workflows/diag-db.yml"]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_MONGO_URI: mongodb://127.0.0.1:27017/petpals_test
+      SECRET: ci-only-test-secret
+      REFRESH_SECRET: ci-only-test-refresh-secret
+    defaults:
+      run:
+        working-directory: PetPalsApp/backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: "A: connect outside Jest"
+        run: |
+          timeout 30 node -e "require('mongoose').connect(process.env.TEST_MONGO_URI,{serverSelectionTimeoutMS:8000}).then(c=>{console.log('A OK', c.connection.name, 'mongoose', require('mongoose/package.json').version);process.exit(0)}).catch(e=>{console.log('A FAIL', e.message);process.exit(1)})" || echo "A exit $?"
+      - name: "B: connect inside Jest"
+        run: |
+          mkdir -p diag
+          cat > diag/connect.test.js <<'JS'
+          const mongoose = require("mongoose");
+          test("connects", async () => {
+            const c = await mongoose.connect(process.env.TEST_MONGO_URI, { serverSelectionTimeoutMS: 8000 });
+            console.log("B OK", c.connection.name);
+            await mongoose.disconnect();
+          }, 20000);
+          JS
+          npx jest --rootDir diag --runInBand 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E "B OK|Tests:|●|Error|MongooseServerSelectionError|reason" | head -20 || true
+      - name: "C: user tests on this morning's main (mongoose 8)"
+        run: |
+          git checkout -q 08afa3d8629d69b121f384dc7c5d588d8744329e -- package.json package-lock.json
+          rm -rf node_modules && npm ci --no-audit --no-fund >/dev/null
+          node -e "console.log('C mongoose', require('mongoose/package.json').version)"
+          npx cross-env NODE_ENV=test jest --runInBand tests/user.test.js 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E "Tests:|MongoDB Connected|buffering" | head -5 || true
