@@ -187,6 +187,17 @@ describe("User Routes", () => {
   });
 });
 
+describe("Username input is treated as plain text, not a pattern", () => {
+  it("does not let pattern characters match other users", async () => {
+    // "testuser1" exists from the tests above
+    const pattern = await api.post("/api/users/check").send({ username: "testuser.*" });
+    const sameNameOtherCase = await api.post("/api/users/check").send({ username: "TESTUSER1" });
+
+    expect(pattern.status).toBe(200); // ".*" no longer matches testuser1
+    expect(sameNameOtherCase.status).toBe(400); // case-insensitive check still works
+  });
+});
+
 describe("Demo-only login on the live site", () => {
   it("closes signup and username/password login when NODE_ENV is production", async () => {
     const original = process.env.NODE_ENV;
