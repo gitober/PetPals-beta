@@ -187,6 +187,27 @@ describe("User Routes", () => {
   });
 });
 
+describe("Demo-only login on the live site", () => {
+  it("closes signup and username/password login when NODE_ENV is production", async () => {
+    const original = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      const signup = await api
+        .post("/api/users/signup")
+        .send({ username: "liveuser", email: "live@example.com", password: "R3g5T7#gh" });
+      const login = await api
+        .post("/api/users/login")
+        .send({ username: "testuser1", password: "R3g5T7#gh" });
+
+      expect(signup.status).toBe(403);
+      expect(login.status).toBe(403);
+      expect(login.body.error).toMatch(/demo/i);
+    } finally {
+      process.env.NODE_ENV = original;
+    }
+  });
+});
+
 afterAll(() => {
   mongoose.connection.close();
 });

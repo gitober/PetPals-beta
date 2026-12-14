@@ -39,8 +39,20 @@ const forgotPasswordLimiter = rateLimit({
 // ==============================
 // Authentication Routes
 // ==============================
-router.post("/login", loginUser); // Log in a user
-router.post("/signup", signupUser); // Sign up a new user
+// Demo: only demo accounts can log in on the live site. The signup and
+// username/password forms are greyed out on the page, and this closes the
+// routes too, so they can't be called directly. Tests and local development
+// (NODE_ENV not "production") keep them open.
+const demoOnly = (req, res, next) => {
+  if (process.env.NODE_ENV === "production") {
+    return res.status(403).json({
+      error: "Only demo accounts are available. Use the \"Try as demo user\" button.",
+    });
+  }
+  next();
+};
+router.post("/login", demoOnly, loginUser); // Log in a user (closed on the live demo)
+router.post("/signup", demoOnly, signupUser); // Sign up a new user (closed on the live demo)
 
 // Beta: one demo account per IP every few minutes, so nobody floods the free database
 const demoLimiter = rateLimit({
