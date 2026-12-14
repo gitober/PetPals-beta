@@ -1,0 +1,86 @@
+# For deps/... branches: runs the backend tests before and after a package
+# change, rebuilds the lock file, and commits the lock plus a short report
+# back to the branch. Uses a temporary MongoDB for the tests.
+name: Backend dependency check
+
+on:
+  push:
+    branches: ["deps/**"]
+    paths:
+      - "PetPalsApp/backend/package.json"
+      - ".github/workflows/backend-deps-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    env:
+      NODE_ENV: test
+      TEST_MONGO_URI: mongodb://localhost:27017/petpals_test
+      SECRET: ci-only-test-secret
+      REFRESH_SECRET: ci-only-test-refresh-secret
+    defaults:
+      run:
+        working-directory: PetPalsApp/backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Before - tests, coverage and lint with main's package files
+        run: |
+          git fetch -q --depth=1 origin main
+          cp package.json /tmp/package.json; cp package-lock.json /tmp/package-lock.json
+          git show FETCH_HEAD:PetPalsApp/backend/package.json > package.json
+          git show FETCH_HEAD:PetPalsApp/backend/package-lock.json > package-lock.json
+          npm ci --no-audit --no-fund
+          set +e
+          npm test > /tmp/before.txt 2>&1; echo "exit $?" >> /tmp/before.txt
+          npx cross-env NODE_ENV=test jest --runInBand --coverage > /tmp/before-coverage.txt 2>&1; echo "exit $?" >> /tmp/before-coverage.txt
+          npm run lint > /tmp/before-lint.txt 2>&1; echo "exit $?" >> /tmp/before-lint.txt
+          set -e
+          cp /tmp/package.json package.json; cp /tmp/package-lock.json package-lock.json
+          rm -rf node_modules coverage
+
+      - name: After - rebuild lock with the change, run tests and coverage
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          set +e
+          npm test > /tmp/after.txt 2>&1; echo "exit $?" >> /tmp/after.txt
+          npx cross-env NODE_ENV=test jest --runInBand --coverage > /tmp/coverage.txt 2>&1; echo "exit $?" >> /tmp/coverage.txt
+          npm run lint > /tmp/lint.txt 2>&1; echo "exit $?" >> /tmp/lint.txt
+          set -e
+          npm ls glob > /tmp/glob.txt 2>&1 || true
+          npm audit --json > /tmp/audit.json || true
+
+      - name: Write report and commit
+        run: |
+          {
+            echo "## Before: tests"; grep -E "^(Tests|Test Suites):|^exit" /tmp/before.txt
+            echo "## After: tests"; grep -E "^(Tests|Test Suites):|^exit" /tmp/after.txt
+            echo; echo "## Before: coverage"; grep -E "^(Tests|Test Suites):|^All files|^exit" /tmp/before-coverage.txt
+            echo "## After: coverage"; grep -E "^(Tests|Test Suites):|^All files|^exit" /tmp/coverage.txt
+            echo "### After: first coverage error"; grep -m1 -B2 -A12 "●" /tmp/coverage.txt | sed 's/\x1b\[[0-9;]*m//g'
+            echo; echo "## Before: lint"; tail -n 4 /tmp/before-lint.txt
+            echo "## After: lint"; tail -n 4 /tmp/lint.txt
+            echo; echo "## Why tests fail (before)"; grep -E "^\s+● " /tmp/before.txt | sed 's/\x1b\[[0-9;]*m//g' | head -12
+            echo; echo "## glob versions"; grep -c "glob@14" /tmp/glob.txt
+            echo; echo "## npm audit (all packages)"
+            node -e "console.log(JSON.stringify(require('/tmp/audit.json').metadata.vulnerabilities))"
+          } > deps-check-report.md
+          rm -rf node_modules coverage
+          git config user.name "deps-check-bot"
+          git config user.email "deps-check-bot@users.noreply.github.com"
+          git add package-lock.json deps-check-report.md
+          git commit -m "Dependency check: lock file and report [skip ci]" || echo "No changes"
+          git push
