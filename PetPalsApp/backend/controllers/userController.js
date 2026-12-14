@@ -134,7 +134,6 @@ const loginUser = async (req, res) => {
 
   try {
     const user = await User.findOne({ username: { $regex: `^${username}$`, $options: "i" } }).select("+password");
-    console.log("Queried User:", user);
 
     if (!user) {
       return res.status(400).json({ error: "Invalid username or password" });
